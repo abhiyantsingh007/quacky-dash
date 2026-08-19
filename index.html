@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="/quacky-dash/">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="Quacky Dash — fly, run and race with the boldest duck in town. One-tap flying, endless runners and combat racing. Play free in your browser.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Quacky Dash">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>Quacky Dash</title>
+  <link rel="manifest" href="manifest.json">
+
+  <script>
+    // ---- GameDistribution web ads --------------------------------------
+    // AdMob has no web SDK, so the web build earns through the
+    // GameDistribution H5 SDK instead (rewarded revives + between-run
+    // interstitials — see lib/ads/web_ads_web.dart).
+    //
+    // Setup (one time):
+    //   1. Register at https://developer.gamedistribution.com
+    //   2. Add Game -> HTML5 -> copy the 32-character game ID
+    //   3. Paste it into GD_GAME_ID below
+    // Until then the SDK script is not even loaded and the game runs
+    // ad-free: the revive-ad button hides itself and PLAY AGAIN restarts
+    // instantly.
+    var GD_GAME_ID = "ddf26773a88e497cb7329409ad6b7b7c";
+
+    // The SDK only loads on hosts GameDistribution recognises: their own
+    // CDN and the portals that embed it. On any other domain the SDK
+    // hijacks the page and redirects to a "blocked" notice
+    // (?unregistered=true), which took the self-hosted PWA offline
+    // entirely — so it must stay off there until the domain is registered
+    // in the GD dashboard. Ad-free is the correct fallback: the whole
+    // point of the PWA is that iPhone players can play at all.
+    var GD_HOSTS = ["gamedistribution.com", "gamesdistribution.com"];
+    var GD_ALLOWED = GD_HOSTS.some(function (host) {
+      return location.hostname === host ||
+             location.hostname.endsWith("." + host);
+    });
+
+    // Callback slots the Flutter side fills in via dart:js_interop.
+    window._gdBridge = {
+      onPause: null,          // ad opened -> game mutes music
+      onResume: null,         // ad closed (music restarts with next run)
+      onRewardComplete: null  // rewarded video fully watched -> grant life
+    };
+
+    window.GD_OPTIONS = {
+      gameId: GD_GAME_ID,
+      onEvent: function (event) {
+        var bridge = window._gdBridge;
+        switch (event.name) {
+          case "SDK_GAME_PAUSE":
+            if (bridge.onPause) bridge.onPause();
+            break;
+          case "SDK_GAME_START":
+            if (bridge.onResume) bridge.onResume();
+            break;
+          case "SDK_REWARDED_WATCH_COMPLETE":
+            if (bridge.onRewardComplete) bridge.onRewardComplete();
+            break;
+        }
+      }
+    };
+
+    if (GD_ALLOWED && GD_GAME_ID.indexOf("REPLACE_WITH") === -1) {
+      (function (d, s, id) {
+        var js, fjs = d.getElementsByTagName(s)[0];
+        if (d.getElementById(id)) return;
+        js = d.createElement(s);
+        js.id = id;
+        js.src = "https://html5.api.gamedistribution.com/main.min.js";
+        fjs.parentNode.insertBefore(js, fjs);
+      })(document, "script", "gamedistribution-jssdk");
+    }
+  </script>
+</head>
+<body>
+  <script src="assets/packages/flutter_soloud/web/libflutter_soloud_plugin.js" defer></script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
