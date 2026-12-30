@@ -1,12 +1,12 @@
 {
-    "name": "Quacky Dash",
-    "short_name": "Quacky Dash",
+    "name": "Gully City: Indian Open World",
+    "short_name": "Gully City",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#8E4EC6",
-    "theme_color": "#8E4EC6",
-    "description": "One-tap arcade flyer with shooter, runner and puzzle modes.",
-    "orientation": "portrait-primary",
+    "background_color": "#12182B",
+    "theme_color": "#12182B",
+    "description": "An Indian open-world city of blocks: drive an auto, do jobs, and play cricket, races, runners and a sweet match-three.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

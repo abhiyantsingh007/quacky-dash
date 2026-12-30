@@ -18,76 +18,122 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="Quacky Dash — fly, run and race with the boldest duck in town. One-tap flying, endless runners and combat racing. Play free in your browser.">
+  <meta name="description" content="Gully City is an Indian open-world city of blocks. Drive an auto, do jobs, dodge the police, and play cricket, races, runners and a sweet match-three. Free in your browser.">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="Quacky Dash">
+  <meta name="apple-mobile-web-app-title" content="Gully City">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>Quacky Dash</title>
+  <title>Gully City</title>
   <link rel="manifest" href="manifest.json">
 
+  <style>
+    /* Portal embeds (CrazyGames QA): no text selection, long-press callouts,
+       rubber-band scroll or pinch-zoom around the game canvas. */
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      background: #0b1020;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      overscroll-behavior: none;
+    }
+  </style>
+</head>
+<body>
   <script>
-    // ---- GameDistribution web ads --------------------------------------
-    // AdMob has no web SDK, so the web build earns through the
-    // GameDistribution H5 SDK instead (rewarded revives + between-run
-    // interstitials — see lib/ads/web_ads_web.dart).
-    //
-    // Setup (one time):
-    //   1. Register at https://developer.gamedistribution.com
-    //   2. Add Game -> HTML5 -> copy the 32-character game ID
-    //   3. Paste it into GD_GAME_ID below
-    // Until then the SDK script is not even loaded and the game runs
-    // ad-free: the revive-ad button hides itself and PLAY AGAIN restarts
-    // instantly.
+    // ---- Portal detection ------------------------------------------------
+    // The same web build ships to several hosts:
+    //   * the self-hosted PWA (GitHub Pages)          -> ad-free, full online
+    //   * GameDistribution's CDN (legacy listing)     -> GD H5 SDK
+    //   * CrazyGames (games.crazygames.com, the crazygames.* mirrors and
+    //     their Android/iOS apps)                      -> CrazyGames SDK v3
+    // Each vendor SDK must be on the page before Flutter boots — Dart reads
+    // the verdict from window._portal at startup (lib/ads/portal.dart) — so
+    // detection lives here and flutter_bootstrap.js is appended only once
+    // the SDK has loaded or failed. Ads: lib/ads/web_ads_web.dart.
+    var host = location.hostname;
+    var params = new URLSearchParams(location.search);
+
+    window._portal = {
+      kind: "none",             // "gamedistribution" | "crazygames"
+      ready: Promise.resolve(), // settles once the vendor SDK finished init
+      muteAudio: false,         // CrazyGames site-wide mute (must be honoured)
+      onMuteChange: null        // Dart fills: function (muted) {}
+    };
+
+    function onHost(list) {
+      return list.some(function (h) {
+        return host === h || host.endsWith("." + h);
+      });
+    }
+    function loadScript(src, done) {
+      var s = document.createElement("script");
+      s.src = src;
+      s.async = true;
+      s.onload = function () { done(true); };
+      s.onerror = function () { done(false); };
+      document.head.appendChild(s);
+    }
+    function bootFlutter() {
+      var s = document.createElement("script");
+      s.src = "flutter_bootstrap.js";
+      s.async = true;
+      document.body.appendChild(s);
+    }
+
+    // GameDistribution's SDK only loads on hosts GD recognises: their own
+    // CDN and the portals that embed it. On any other domain it hijacks the
+    // page and redirects to a "blocked" notice (?unregistered=true), which
+    // once took the self-hosted PWA offline entirely.
+    var isGameDistribution = onHost(["gamedistribution.com", "gamesdistribution.com"]);
     var GD_GAME_ID = "ddf26773a88e497cb7329409ad6b7b7c";
 
-    // The SDK only loads on hosts GameDistribution recognises: their own
-    // CDN and the portals that embed it. On any other domain the SDK
-    // hijacks the page and redirects to a "blocked" notice
-    // (?unregistered=true), which took the self-hosted PWA offline
-    // entirely — so it must stay off there until the domain is registered
-    // in the GD dashboard. Ad-free is the correct fallback: the whole
-    // point of the PWA is that iPhone players can play at all.
-    var GD_HOSTS = ["gamedistribution.com", "gamesdistribution.com"];
-    var GD_ALLOWED = GD_HOSTS.some(function (host) {
-      return location.hostname === host ||
-             location.hostname.endsWith("." + host);
-    });
+    // crazygames.com, its localised mirrors (crazygames.fr, .com.br, …) and
+    // the app origins (app.crazygames.com, also under capacitor://). The
+    // SDK itself is the authority — its `environment` is "disabled" on any
+    // host it doesn't recognise — so a false positive here costs one script
+    // fetch, nothing more. Local testing with the SDK's demo ads:
+    //   http://localhost:8080/?portal=crazygames
+    var isCrazyGames = /(^|\.)crazygames\.[a-z]+(\.[a-z]+)?$/.test(host) ||
+        params.get("portal") === "crazygames" ||
+        params.get("useLocalSdk") === "true";
 
-    // Callback slots the Flutter side fills in via dart:js_interop.
+    // Callback slots the Flutter side fills in via dart:js_interop (GD).
     window._gdBridge = {
       onPause: null,          // ad opened -> game mutes music
       onResume: null,         // ad closed (music restarts with next run)
       onRewardComplete: null  // rewarded video fully watched -> grant life
     };
 
-    window.GD_OPTIONS = {
-      gameId: GD_GAME_ID,
-      onEvent: function (event) {
-        var bridge = window._gdBridge;
-        switch (event.name) {
-          case "SDK_GAME_PAUSE":
-            if (bridge.onPause) bridge.onPause();
-            break;
-          case "SDK_GAME_START":
-            if (bridge.onResume) bridge.onResume();
-            break;
-          case "SDK_REWARDED_WATCH_COMPLETE":
-            if (bridge.onRewardComplete) bridge.onRewardComplete();
-            break;
+    if (isGameDistribution) {
+      window._portal.kind = "gamedistribution";
+      window.GD_OPTIONS = {
+        gameId: GD_GAME_ID,
+        onEvent: function (event) {
+          var bridge = window._gdBridge;
+          switch (event.name) {
+            case "SDK_GAME_PAUSE":
+              if (bridge.onPause) bridge.onPause();
+              break;
+            case "SDK_GAME_START":
+              if (bridge.onResume) bridge.onResume();
+              break;
+            case "SDK_REWARDED_WATCH_COMPLETE":
+              if (bridge.onRewardComplete) bridge.onRewardComplete();
+              break;
+          }
         }
-      }
-    };
-
-    if (GD_ALLOWED && GD_GAME_ID.indexOf("REPLACE_WITH") === -1) {
+      };
       (function (d, s, id) {
         var js, fjs = d.getElementsByTagName(s)[0];
         if (d.getElementById(id)) return;
@@ -96,11 +142,38 @@
         js.src = "https://html5.api.gamedistribution.com/main.min.js";
         fjs.parentNode.insertBefore(js, fjs);
       })(document, "script", "gamedistribution-jssdk");
+      bootFlutter();
+    } else if (isCrazyGames) {
+      loadScript("https://sdk.crazygames.com/crazygames-sdk-v3.js", function (ok) {
+        var sdk = ok && window.CrazyGames && window.CrazyGames.SDK;
+        // environment: "crazygames" on their hosts, "local" on localhost
+        // (demo ads), "disabled" anywhere else — then this is just a site
+        // that happens to match the pattern, so stay portal-free.
+        if (sdk && sdk.environment !== "disabled") {
+          window._portal.kind = "crazygames";
+          window._portal.ready = sdk.init().then(function () {
+            // Load timer: Dart ends it (loadingStop) after the first frame.
+            try { sdk.game.loadingStart(); } catch (e) {}
+            // Their master mute outranks the in-game sound settings.
+            try {
+              var settings = sdk.game.settings;
+              window._portal.muteAudio = !!(settings && settings.muteAudio);
+              sdk.game.addSettingsChangeListener(function (next) {
+                window._portal.muteAudio = !!(next && next.muteAudio);
+                if (window._portal.onMuteChange) {
+                  window._portal.onMuteChange(window._portal.muteAudio);
+                }
+              });
+            } catch (e) {}
+          }).catch(function (e) {
+            console.warn("CrazyGames SDK init failed", e);
+          });
+        }
+        bootFlutter();
+      });
+    } else {
+      bootFlutter();
     }
   </script>
-</head>
-<body>
-  <script src="assets/packages/flutter_soloud/web/libflutter_soloud_plugin.js" defer></script>
-  <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
